@@ -1,0 +1,7 @@
+# Exclude unused backup GLBs, Blender sources, and test artifacts from Vercel runtime bundle
+backups/
+blender/
+public/the_asthetics_original.glb
+public/the_asthetics_pre_extreme.glb
+tests/artifacts/
+*.log

@@ -1,0 +1,20 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.env*.local
+.env
+.env.neon
+tests/artifacts/
+# Prisma
+prisma/migrations/**/migration_lock.toml
+# Docker
+postgres_data/
+# Local 3D authoring sources & large backup GLBs (exceed GitHub 100 MB limit; keep locally)
+blender/
+backups/
+public/the_asthetics_original.glb
+public/the_asthetics_pre_extreme.glb

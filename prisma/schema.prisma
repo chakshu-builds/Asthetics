@@ -1,0 +1,343 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum SeatZone {
+  Window
+  Dining
+  Terrace
+  Sunset
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  SEATED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+enum ReservationSource {
+  ONLINE
+  PHONE
+  WALK_IN
+}
+
+enum AdminRole {
+  ADMIN
+  STAFF
+}
+
+enum NotificationType {
+  RESERVATION_CONFIRMATION
+  RESERVATION_CANCELLATION
+  RESERVATION_RESCHEDULED
+  RESERVATION_REMINDER
+  STAFF_NEW_RESERVATION
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+// ─── Dining Zones ─────────────────────────────────────────────────────────────
+
+model DiningZone {
+  id          Int     @id @default(autoincrement())
+  slug        SeatZone @unique
+  displayName String
+  description String?
+  sortOrder   Int
+
+  tables Table[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slug])
+  @@map("dining_zones")
+}
+
+// ─── Tables ───────────────────────────────────────────────────────────────────
+
+model Table {
+  id            Int    @id  // matches tableId 1–36 from seat_coordinates.json
+  displayNumber String // "T01" … "T36"
+  capacity      Int    @default(4)
+  isActive      Boolean @default(true)
+
+  /// lookAt position from seat_coordinates.json (Blender Z-up → Three.js Y-up converted in seed)
+  positionX Float?
+  positionY Float?
+  positionZ Float?
+
+  zoneId Int
+  zone   DiningZone @relation(fields: [zoneId], references: [id])
+
+  seats               Seat[]
+  reservations        Reservation[]
+  availabilityRules   TableAvailabilityRule[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([zoneId])
+  @@index([isActive])
+  @@map("tables")
+}
+
+// ─── Seats ────────────────────────────────────────────────────────────────────
+
+model Seat {
+  id       Int    @id @default(autoincrement())
+  seatCode String @unique // "T01-S01" … "T36-S04"
+  sortOrder Int   @default(0) // 1–4 within the table
+
+  /// Blender Z-up raw position (as stored in seat_coordinates.json)
+  positionX Float
+  positionY Float
+  positionZ Float
+
+  /// lookAt target (Blender Z-up)
+  lookAtX Float
+  lookAtY Float
+  lookAtZ Float
+
+  tableId Int
+  table   Table @relation(fields: [tableId], references: [id])
+
+  reservations Reservation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tableId])
+  @@index([seatCode])
+  @@map("seats")
+}
+
+// ─── Operating Hours ──────────────────────────────────────────────────────────
+
+model OperatingHours {
+  id        Int    @id @default(autoincrement())
+  dayOfWeek Int    // 0 = Sunday … 6 = Saturday
+  openTime  String // "HH:mm" (18:00)
+  closeTime String // "HH:mm" (23:00)
+  isClosed  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([dayOfWeek])
+  @@map("operating_hours")
+}
+
+// ─── Table Availability Rules ─────────────────────────────────────────────────
+
+model TableAvailabilityRule {
+  id        Int     @id @default(autoincrement())
+  tableId   Int
+  table     Table   @relation(fields: [tableId], references: [id])
+  dayOfWeek Int     // 0 = Sunday … 6 = Saturday; -1 = all days
+  isBlocked Boolean @default(false)
+  notes     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tableId, dayOfWeek])
+  @@index([tableId])
+  @@index([isBlocked])
+  @@map("table_availability_rules")
+}
+
+// ─── Customer (Phase 2) ───────────────────────────────────────────────────────
+// Not exposed in Phase 1 APIs; personal data collection disabled until
+// reservation engine is fully tested in Phase 2.
+
+model Customer {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  firstName    String?
+  lastName     String?
+  phone        String?
+  reservations Reservation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@map("customers")
+}
+
+// ─── Reservation (Phase 2) ────────────────────────────────────────────────────
+// Protected at the PostgreSQL level by a GiST exclusion constraint on
+// (tableId WITH =, tsrange(startsAt, endsAt, '[)') WITH &&) WHERE status IN ('PENDING', 'CONFIRMED').
+
+model Reservation {
+  id                    String            @id @default(cuid())
+  bookingReference      String            @unique
+  tableId               Int
+  table                 Table             @relation(fields: [tableId], references: [id])
+  seatId                Int?
+  seat                  Seat?             @relation(fields: [seatId], references: [id])
+  seatCodePreference    String?
+  customerId            Int?
+  customer              Customer?         @relation(fields: [customerId], references: [id])
+
+  guestCount            Int
+  startsAt              DateTime
+  endsAt                DateTime
+  status                ReservationStatus @default(PENDING)
+  source                ReservationSource @default(ONLINE)
+  cancellationTokenHash String?           @unique
+  idempotencyKey        String?           @unique
+  cancelledAt           DateTime?
+  cancellationReason    String?
+  arrivedAt             DateTime?
+  completedAt           DateTime?
+
+  specialRequests       String?
+  internalNotes         String?
+
+  outboxEvents          NotificationOutbox[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Composite index to accelerate double-booking checks
+  @@index([tableId, startsAt, endsAt])
+  @@index([status])
+  @@index([startsAt])
+  @@map("reservations")
+}
+
+// ─── Admin Users & RBAC (Phase 3) ─────────────────────────────────────────────
+
+model AdminUser {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         AdminRole  @default(STAFF)
+  isActive     Boolean    @default(true)
+  tokenVersion Int        @default(1)
+  lastLoginAt  DateTime?
+
+  auditLogs    AuditLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([role])
+  @@map("admin_users")
+}
+
+// ─── Restaurant Configuration & Holidays (Phase 3) ────────────────────────────
+
+model RestaurantSettings {
+  id                  Int      @id @default(1)
+  timezone            String   @default("Asia/Kolkata")
+  durationMinutes     Int      @default(120)
+  slotIntervalMinutes Int      @default(30)
+  minLeadMinutes      Int      @default(15)
+  maxAdvanceDays      Int      @default(60)
+  updatedAt           DateTime @updatedAt
+
+  @@map("restaurant_settings")
+}
+
+model SpecialHoliday {
+  id        Int      @id @default(autoincrement())
+  date      String   @unique // "YYYY-MM-DD" in restaurant timezone
+  name      String
+  isClosed  Boolean  @default(true)
+  openTime  String?  // "HH:mm" when isClosed = false
+  closeTime String?  // "HH:mm" when isClosed = false
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+  @@map("special_holidays")
+}
+
+// ─── Audit Log (Phase 3) ──────────────────────────────────────────────────────
+
+model AuditLog {
+  id         String    @id @default(cuid())
+  actorId    String?
+  actor      AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorEmail String
+  actorRole  AdminRole
+  action     String
+  targetType String
+  targetId   String
+  metadata   Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([action])
+  @@index([targetType, targetId])
+  @@map("audit_logs")
+}
+
+// ─── Transactional Notification Outbox (Phase 4) ──────────────────────────────
+
+model NotificationOutbox {
+  id                String             @id @default(cuid())
+  reservationId     String?
+  reservation       Reservation?       @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  type              NotificationType
+  recipientEmail    String
+  subject           String
+  status            NotificationStatus @default(PENDING)
+  idempotencyKey    String             @unique
+  providerName      String?
+  providerMessageId String?
+  payload           Json
+  attempts          Int                @default(0)
+  maxAttempts       Int                @default(5)
+  nextAttemptAt     DateTime           @default(now())
+  lastError         String?
+  lockedAt          DateTime?
+  lockedBy          String?
+  sentAt            DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([reservationId, type])
+  @@index([createdAt])
+  @@map("notification_outbox")
+}
+
+// ─── Persistent Rate Limiting (Phase 5) ───────────────────────────────────────
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(1)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
+  @@map("rate_limits")
+}
