@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="100%" role="img" aria-label="THE ASTHETICS Full-Stack System Architecture">
+  <defs>
+    <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B8A68A" />
+    </marker>
+    <marker id="arrowSage" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#839187" />
+    </marker>
+  </defs>
+
+  <rect width="1200" height="540" rx="16" fill="#101512" />
+  <rect x="16" y="16" width="1168" height="508" rx="12" fill="none" stroke="#243B30" stroke-width="1.2" />
+
+  <!-- Header -->
+  <text x="48" y="54" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" letter-spacing="3">SYSTEM ARCHITECTURE · PRODUCTION TOPOLOGY</text>
+  <text x="48" y="82" fill="#F2EFE7" font-family="Georgia, 'Times New Roman', serif" font-size="24" letter-spacing="1">End-to-End 3D, Reservation, Security &amp; Notification Pipeline</text>
+
+  <!-- Column 1: Client Layer -->
+  <g transform="translate(48, 114)">
+    <rect width="230" height="378" rx="10" fill="#151D18" stroke="#243B30" stroke-width="1.2" />
+    <text x="18" y="28" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" letter-spacing="2">01 · CLIENT</text>
+
+    <rect x="16" y="46" width="198" height="96" rx="8" fill="#243B30" fill-opacity="0.45" stroke="#B8A68A" stroke-opacity="0.4" />
+    <text x="28" y="70" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Desktop &amp; Mobile 3D</text>
+    <text x="28" y="90" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">React Three Fiber / Three.js</text>
+    <text x="28" y="108" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">4.32 MB Draco GLB + HDRIs</text>
+    <text x="28" y="126" fill="#B8A68A" font-family="ui-monospace, monospace" font-size="10.5">145 calls · 34 shaders</text>
+
+    <rect x="16" y="158" width="198" height="86" rx="8" fill="#1A241E" stroke="#839187" stroke-opacity="0.35" />
+    <text x="28" y="182" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Accessible Fallback</text>
+    <text x="28" y="202" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">/reserve · /reservations/manage</text>
+    <text x="28" y="220" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">WCAG 2.2 AA · Zero WebGL</text>
+
+    <rect x="16" y="260" width="198" height="96" rx="8" fill="#1A241E" stroke="#839187" stroke-opacity="0.35" />
+    <text x="28" y="284" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Admin Workspace</text>
+    <text x="28" y="304" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">/admin · Recharts Analytics</text>
+    <text x="28" y="322" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">Live Floor Plan · Audit Logs</text>
+    <text x="28" y="340" fill="#B8A68A" font-family="ui-monospace, monospace" font-size="10.5">noindex · HttpOnly Cookie</text>
+  </g>
+
+  <!-- Column 2: Next.js App Router & Security -->
+  <g transform="translate(332, 114)">
+    <rect width="268" height="378" rx="10" fill="#151D18" stroke="#243B30" stroke-width="1.2" />
+    <text x="18" y="28" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" letter-spacing="2">02 · NEXT.JS 16 APP ROUTER</text>
+
+    <rect x="16" y="46" width="236" height="84" rx="8" fill="#243B30" fill-opacity="0.45" stroke="#B8A68A" stroke-opacity="0.4" />
+    <text x="28" y="70" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Security &amp; Edge Headers</text>
+    <text x="28" y="90" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">CSP · HSTS · CSRF Origin Check</text>
+    <text x="28" y="108" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">Honeypot · TRUST_PROXY IP</text>
+
+    <rect x="16" y="144" width="236" height="106" rx="8" fill="#1A241E" stroke="#839187" stroke-opacity="0.35" />
+    <text x="28" y="168" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Reservation &amp; Admin APIs</text>
+    <text x="28" y="188" fill="#839187" font-family="ui-monospace, monospace" font-size="11">/api/reservations · /api/availability</text>
+    <text x="28" y="206" fill="#839187" font-family="ui-monospace, monospace" font-size="11">/api/admin/* (ADMIN / STAFF)</text>
+    <text x="28" y="224" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">Zod · HS256 JWT · Idempotency</text>
+
+    <rect x="16" y="264" width="236" height="92" rx="8" fill="#243B30" fill-opacity="0.38" stroke="#B8A68A" stroke-opacity="0.35" />
+    <text x="28" y="288" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Async Dispatch &amp; Cron</text>
+    <text x="28" y="308" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">Next.js after() immediate sweep</text>
+    <text x="28" y="326" fill="#839187" font-family="ui-monospace, monospace" font-size="10.5">/api/internal/notifications/process</text>
+    <text x="28" y="344" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">Vercel Hobby Cron (CRON_SECRET)</text>
+  </g>
+
+  <!-- Column 3: Prisma 7 & Neon PostgreSQL -->
+  <g transform="translate(654, 114)">
+    <rect width="268" height="378" rx="10" fill="#151D18" stroke="#243B30" stroke-width="1.2" />
+    <text x="18" y="28" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" letter-spacing="2">03 · PRISMA 7 + NEON PG</text>
+
+    <rect x="16" y="46" width="236" height="106" rx="8" fill="#243B30" fill-opacity="0.45" stroke="#B8A68A" stroke-opacity="0.4" />
+    <text x="28" y="70" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Reservations &amp; Dining</text>
+    <text x="28" y="90" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">4 zones · 36 tables · 144 seats</text>
+    <text x="28" y="108" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">GiST Exclusion Constraint</text>
+    <text x="28" y="126" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">Zero concurrent double-bookings</text>
+
+    <rect x="16" y="166" width="236" height="92" rx="8" fill="#1A241E" stroke="#839187" stroke-opacity="0.35" />
+    <text x="28" y="190" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Notification Outbox</text>
+    <text x="28" y="210" fill="#839187" font-family="ui-monospace, monospace" font-size="11">FOR UPDATE SKIP LOCKED</text>
+    <text x="28" y="228" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">Idempotency + Exponential Backoff</text>
+    <text x="28" y="246" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">TLSv1.2 sslmode=verify-full</text>
+
+    <rect x="16" y="272" width="236" height="84" rx="8" fill="#1A241E" stroke="#839187" stroke-opacity="0.35" />
+    <text x="28" y="296" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Distributed Rate &amp; Quota</text>
+    <text x="28" y="316" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">rate_limits atomic UPSERT</text>
+    <text x="28" y="334" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">Atomic EMAIL_DAILY_LIMIT</text>
+  </g>
+
+  <!-- Column 4: External Delivery -->
+  <g transform="translate(976, 114)">
+    <rect width="176" height="378" rx="10" fill="#151D18" stroke="#243B30" stroke-width="1.2" />
+    <text x="16" y="28" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" letter-spacing="2">04 · DELIVERY</text>
+
+    <rect x="14" y="96" width="148" height="148" rx="8" fill="#243B30" fill-opacity="0.5" stroke="#B8A68A" stroke-opacity="0.5" />
+    <text x="26" y="124" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Gmail SMTP</text>
+    <text x="26" y="144" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">Nodemailer TLS</text>
+    <text x="26" y="166" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">· Confirmations</text>
+    <text x="26" y="184" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">· Reschedules</text>
+    <text x="26" y="202" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">· Cancellations</text>
+    <text x="26" y="220" fill="#B8A68A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">· 24h Reminders</text>
+
+    <rect x="14" y="270" width="148" height="86" rx="8" fill="#1A241E" stroke="#839187" stroke-opacity="0.35" />
+    <text x="26" y="294" fill="#F2EFE7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Signed Links</text>
+    <text x="26" y="314" fill="#839187" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">HS256 scoped JWT</text>
+    <text x="26" y="332" fill="#839187" font-family="ui-monospace, monospace" font-size="10">/reservations/manage</text>
+  </g>
+
+  <!-- Connecting Arrows -->
+  <g fill="none" stroke-width="1.6">
+    <line x1="278" y1="208" x2="328" y2="208" stroke="#B8A68A" marker-end="url(#arrowGold)" />
+    <line x1="278" y1="312" x2="328" y2="312" stroke="#839187" marker-end="url(#arrowSage)" />
+    <line x1="600" y1="208" x2="650" y2="208" stroke="#B8A68A" marker-end="url(#arrowGold)" />
+    <line x1="600" y1="326" x2="650" y2="326" stroke="#B8A68A" marker-end="url(#arrowGold)" />
+    <line x1="922" y1="286" x2="972" y2="286" stroke="#B8A68A" marker-end="url(#arrowGold)" />
+  </g>
+</svg>
