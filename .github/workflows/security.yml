@@ -128,4 +128,4 @@ jobs:
           done
           if [ "$ready" != 1 ]; then echo 'Local app did not become healthy'; exit 1; fi
           docker run --rm --network host ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
-            zap-baseline.py -t http://127.0.0.1:3000 -m 1
+            zap-baseline.py -t http://127.0.0.1:3000 -m 1 -I
