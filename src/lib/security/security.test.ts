@@ -2,12 +2,16 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
-import { ADMIN_SESSION_COOKIE } from "@/lib/auth/session";
+import { ADMIN_SESSION_COOKIE, verifyCsrfOrigin } from "@/lib/auth/session";
 import { validateProductionEnv } from "@/lib/config/env";
 import { generateBookingReference } from "@/lib/reservations/tokens";
+import { readJsonBodyWithLimit } from "./http";
 import {
   checkPersistentRateLimit,
+  checkRateLimit,
   getClientIp,
+  pruneExpiredInMemoryBuckets,
+  pruneExpiredPersistentRateLimits,
   resetRateLimitsForTests,
 } from "./rateLimit";
 import { POST as loginRoute } from "@/app/api/admin/auth/login/route";
@@ -281,5 +285,101 @@ describe("Phase 5: Security & Reliability Regression Suite", () => {
     );
     expect(res.status).toBe(413);
     expect((await res.json()).code).toBe("PAYLOAD_TOO_LARGE");
+  });
+
+  it("enforces streaming byte limits when Content-Length header is omitted", async () => {
+    const encoder = new TextEncoder();
+    let chunksSent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunksSent += 1;
+        controller.enqueue(encoder.encode("a".repeat(2048)));
+        if (chunksSent >= 20) {
+          controller.close();
+        }
+      },
+    });
+
+    const req = new NextRequest("http://localhost:3000/api/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: stream,
+      duplex: "half",
+    } as unknown as ConstructorParameters<typeof NextRequest>[1]);
+
+    await expect(readJsonBodyWithLimit(req, 4096)).rejects.toMatchObject({
+      name: "RequestBodyError",
+      code: "PAYLOAD_TOO_LARGE",
+      statusCode: 413,
+    });
+    expect(chunksSent).toBeLessThan(20);
+  });
+
+  it("prunes expired in-memory and PostgreSQL rate-limit entries safely", async () => {
+    const expiredKey = `expired-${Date.now()}`;
+    const activeKey = `active-${Date.now()}`;
+
+    checkRateLimit("sec_test", expiredKey, 5, 1);
+    checkRateLimit("sec_test", activeKey, 5, 60_000);
+    const removedMem = pruneExpiredInMemoryBuckets(Date.now() + 50);
+    expect(removedMem).toBeGreaterThanOrEqual(1);
+    expect(checkRateLimit("sec_test", activeKey, 5, 60_000).remaining).toBe(3);
+
+    await db.rateLimitBucket.create({
+      data: {
+        key: `sec_test:${expiredKey}`,
+        count: 1,
+        resetAt: new Date(Date.now() - 10_000),
+      },
+    });
+    await checkPersistentRateLimit("sec_test", activeKey, 5, 60_000);
+
+    const removedDb = await pruneExpiredPersistentRateLimits(new Date());
+    expect(removedDb).toBeGreaterThanOrEqual(1);
+
+    const stillActive = await db.rateLimitBucket.findUnique({
+      where: { key: `sec_test:${activeKey}` },
+    });
+    expect(stillActive).not.toBeNull();
+  });
+
+  it("identifies client IP safely for Vercel vs untrusted proxy headers and blocks cross-site Sec-Fetch-Site", () => {
+    const prevVercel = process.env.VERCEL;
+    const prevTrust = process.env.TRUST_PROXY;
+    try {
+      delete process.env.VERCEL;
+      delete process.env.TRUST_PROXY;
+      const untrustedReq = new NextRequest("http://localhost:3000/api/reservations", {
+        headers: {
+          "x-forwarded-for": "1.2.3.4",
+          "x-real-ip": "5.6.7.8",
+        },
+      });
+      expect(getClientIp(untrustedReq)).toBe("direct");
+
+      process.env.VERCEL = "1";
+      const vercelReq = new NextRequest("http://localhost:3000/api/reservations", {
+        headers: {
+          "x-forwarded-for": "9.9.9.9",
+          "x-vercel-forwarded-for": "198.51.100.22, 10.0.0.1",
+          "x-real-ip": "198.51.100.10",
+        },
+      });
+      expect(getClientIp(vercelReq)).toBe("198.51.100.10");
+
+      const crossSiteReq = new NextRequest("http://localhost:3000/api/admin/config", {
+        method: "PATCH",
+        headers: {
+          host: "localhost:3000",
+          "sec-fetch-site": "cross-site",
+        },
+      });
+      expect(verifyCsrfOrigin(crossSiteReq)).toBe(false);
+    } finally {
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+      if (prevTrust === undefined) delete process.env.TRUST_PROXY;
+      else process.env.TRUST_PROXY = prevTrust;
+    }
   });
 });

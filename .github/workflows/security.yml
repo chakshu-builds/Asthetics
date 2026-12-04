@@ -25,7 +25,7 @@ jobs:
       - name: Scan reachable Git history (redacted)
         run: |
           docker run --rm --network none --user "$(id -u):$(id -g)" \
-            -v "$PWD:/repo:ro" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            -v "$PWD:/repo:ro" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git --redact=100 --log-opts='--all' /repo
   sast:
     name: Semgrep source scan
@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
       - name: Scan security rules
         run: |
-          docker run --rm -v "$PWD:/src:ro" -w /src semgrep/semgrep:1.187.0 \
+          docker run --rm -v "$PWD:/src:ro" -w /src semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062 \
             semgrep scan --metrics=off --error --config p/owasp-top-ten --config p/typescript /src
   dependencies:
     name: npm dependency audit
@@ -66,7 +66,7 @@ jobs:
           persist-credentials: false
       - name: Scan lockfiles and configuration
         run: |
-          docker run --rm -v "$PWD:/repo:ro" ghcr.io/aquasecurity/trivy:0.75.0 \
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/aquasecurity/trivy:0.75.0@sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa \
             fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --skip-dirs /repo/.git /repo
   quality:
     name: Lint, typecheck, tests and build
@@ -116,7 +116,6 @@ jobs:
       - run: npm test -- --no-file-parallelism
       - run: npm run build
       - name: ZAP passive baseline against disposable local application
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
         shell: bash
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/asthetics-ci-server.log 2>&1 &
@@ -128,5 +127,5 @@ jobs:
             sleep 2
           done
           if [ "$ready" != 1 ]; then echo 'Local app did not become healthy'; exit 1; fi
-          docker run --rm --network host ghcr.io/zaproxy/zaproxy:stable \
+          docker run --rm --network host ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
             zap-baseline.py -t http://127.0.0.1:3000 -m 1
