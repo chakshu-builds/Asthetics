@@ -115,6 +115,9 @@ describe("Phase 3: Admin Auth, RBAC, Management, Config & Audit", () => {
 
   beforeEach(async () => {
     resetRateLimitsForTests();
+    await db.rateLimitBucket.deleteMany({
+      where: { key: { startsWith: "admin_login:" } },
+    });
     await cleanupPhase3Data();
 
     const adminLoginRes = await loginRoute(

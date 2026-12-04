@@ -35,13 +35,27 @@ describe("Phase 5: Security & Reliability Regression Suite", () => {
     });
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     resetRateLimitsForTests();
+    await db.rateLimitBucket.deleteMany({
+      where: {
+        OR: [
+          { key: { startsWith: "sec_test:" } },
+          { key: { contains: SEC_ADMIN_EMAIL } },
+        ],
+      },
+    });
   });
 
   afterAll(async () => {
     await db.rateLimitBucket.deleteMany({
-      where: { key: { startsWith: "sec_test:" } },
+      where: {
+        OR: [
+          { key: { startsWith: "sec_test:" } },
+          { key: { contains: SEC_ADMIN_EMAIL } },
+          { key: { contains: "bruteforce-" } },
+        ],
+      },
     });
     await db.auditLog.deleteMany({ where: { actorEmail: SEC_ADMIN_EMAIL } });
     await db.adminUser.deleteMany({ where: { email: SEC_ADMIN_EMAIL } });
@@ -180,6 +194,42 @@ describe("Phase 5: Security & Reliability Regression Suite", () => {
     expect(r2.allowed).toBe(true);
     expect(r3.allowed).toBe(false);
     expect(r3.retryAfterSeconds).toBeGreaterThan(0);
+  });
+
+  it("enforces PostgreSQL-backed persistent rate limiting on admin login across in-memory resets", async () => {
+    const email = `bruteforce-${Date.now()}${TEST_DOMAIN}`;
+    const ip = "203.0.113.42";
+
+    for (let i = 0; i < 5; i++) {
+      const attempt = await loginRoute(
+        new NextRequest("http://localhost:3000/api/admin/auth/login", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-forwarded-for": ip,
+          },
+          body: JSON.stringify({ email, password: "WrongPassword#123" }),
+        })
+      );
+      expect(attempt.status).toBe(401);
+    }
+
+    // Clear in-memory rate-limit map to simulate a fresh serverless instance
+    resetRateLimitsForTests();
+
+    const blocked = await loginRoute(
+      new NextRequest("http://localhost:3000/api/admin/auth/login", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": ip,
+        },
+        body: JSON.stringify({ email, password: "WrongPassword#123" }),
+      })
+    );
+    expect(blocked.status).toBe(429);
+    expect((await blocked.json()).code).toBe("RATE_LIMITED");
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
   });
 
   it("validates production environment requirements", () => {

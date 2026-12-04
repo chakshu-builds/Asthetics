@@ -6,7 +6,7 @@ import { updateReservationStatus, ReservationError } from "@/lib/reservations/se
 import { dispatchOutboxAfterResponse } from "@/lib/notifications/outbox";
 import { BookingReferenceSchema } from "@/lib/schemas/reservation";
 import { buildError } from "@/lib/schemas/dining";
-import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { checkPersistentRateLimit, getClientIp } from "@/lib/security/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ const ManageCancelSchema = z.object({
  */
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
-  const rl = checkRateLimit("reservations_manage", ip, 30, 60_000);
+  const rl = await checkPersistentRateLimit("reservations_manage", ip, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       buildError("Too many requests. Please wait a moment.", "RATE_LIMITED"),
