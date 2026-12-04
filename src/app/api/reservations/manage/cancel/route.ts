@@ -6,7 +6,8 @@ import { updateReservationStatus, ReservationError } from "@/lib/reservations/se
 import { dispatchOutboxAfterResponse } from "@/lib/notifications/outbox";
 import { BookingReferenceSchema } from "@/lib/schemas/reservation";
 import { buildError } from "@/lib/schemas/dining";
-import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { checkPersistentRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { readJsonBodyWithLimit, RequestBodyError } from "@/lib/security/http";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ const ManageCancelSchema = z.object({
  */
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
-  const rl = checkRateLimit("reservations_manage", ip, 30, 60_000);
+  const rl = await checkPersistentRateLimit("reservations_manage", ip, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       buildError("Too many requests. Please wait a moment.", "RATE_LIMITED"),
@@ -32,8 +33,13 @@ export async function POST(req: NextRequest) {
 
   let body: unknown;
   try {
-    body = await req.json();
-  } catch {
+    body = await readJsonBodyWithLimit(req, 8_192);
+  } catch (err) {
+    if (err instanceof RequestBodyError) {
+      return NextResponse.json(buildError(err.message, err.code), {
+        status: err.statusCode,
+      });
+    }
     return NextResponse.json(
       buildError("Invalid JSON request body", "INVALID_JSON"),
       { status: 400 }

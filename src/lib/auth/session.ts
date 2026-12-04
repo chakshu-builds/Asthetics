@@ -130,6 +130,10 @@ export function verifyCsrfOrigin(req: NextRequest): boolean {
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
     return true;
   }
+  const secFetchSite = req.headers.get("sec-fetch-site")?.toLowerCase();
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
   const host = getExpectedHost(req);
   const origin = req.headers.get("origin");
   const referer = req.headers.get("referer");

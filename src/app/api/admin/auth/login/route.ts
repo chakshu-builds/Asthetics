@@ -9,7 +9,7 @@ import {
 import { recordAuditLog } from "@/lib/audit/logger";
 import { AdminLoginSchema } from "@/lib/schemas/admin";
 import { buildError } from "@/lib/schemas/dining";
-import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { checkPersistentRateLimit, getClientIp } from "@/lib/security/rateLimit";
 import { readJsonBodyWithLimit, RequestBodyError } from "@/lib/security/http";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const { email, password } = parsed.data;
 
   // Rate limit login attempts per IP + email (5 attempts per 15 minutes)
-  const rl = checkRateLimit("admin_login", `${ip}:${email}`, 5, 15 * 60_000);
+  const rl = await checkPersistentRateLimit("admin_login", `${ip}:${email}`, 5, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       buildError(

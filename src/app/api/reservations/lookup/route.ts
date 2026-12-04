@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { buildError } from "@/lib/schemas/dining";
 import { LookupReservationSchema } from "@/lib/schemas/reservation";
 import { lookupReservation, ReservationError } from "@/lib/reservations/service";
-import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { checkPersistentRateLimit, getClientIp } from "@/lib/security/rateLimit";
 import { readJsonBodyWithLimit, RequestBodyError } from "@/lib/security/http";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
-  const rl = checkRateLimit("reservations_manage", ip, 30, 60_000);
+  const rl = await checkPersistentRateLimit("reservations_manage", ip, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       buildError("Too many requests. Please wait a moment.", "RATE_LIMITED"),

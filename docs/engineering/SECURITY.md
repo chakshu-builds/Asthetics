@@ -22,17 +22,33 @@ This document records the Phase 5 security audit, identified vulnerabilities, im
 
 ---
 
-## 3. Dependency Audit (`npm audit --omit=dev`)
+## 3. Dependency Audit (`npm audit`)
 
-- **Previous finding**: `effect@3.20.0` (affected range `<=3.22.0`, `GHSA-7589-6fvf-x4pw` — ReDoS in `Schema.TemplateLiteral`, pulled transitively via `@prisma/config@7.10.1` -> `prisma@7.10.1`). `@prisma/config` and `prisma` are CLI/migration tools rather than Next.js request-handling runtime code.
-- **Resolution**: Added `"overrides": { "effect": "^3.22.5" }` in `package.json`, upgrading `effect` to `3.22.5` while keeping `prisma@7.10.1` intact (verified with `npx prisma generate` and all 43 Vitest tests).
-- **Current status**: `npm audit --omit=dev` reports **`found 0 vulnerabilities`**. (Running `npm audit` including `devDependencies` reports 3 dev-only tooling vulnerabilities that are not shipped in production runtime.)
+- **Runtime (`npm audit --omit=dev --audit-level=high`)**: `0 vulnerabilities` (including `"overrides": { "effect": "^3.22.5" }` in `package.json`).
+- **Full Tree (`npm audit --audit-level=high`)**: Upgraded `vitest` from `3.2.7` to `^5.1.2` to resolve Dependabot alerts #1–#5 (`tinypool` Critical `GHSA-5gmw-xhrv-c9v3` / `GHSA-85c8-ppgw-ccpr`, and `@vitest/mocker` / `vitest` Moderate `GHSA-82fw-gwwq-j7x9` / `GHSA-qxg6-89mg-rqv8`). Reports **`found 0 vulnerabilities`**.
 
 ---
 
-## 4. Remaining Risks & Production Requirements
+## 4. CI/CD Security Pipeline & Pre-Merge Hardening (`security/hardening`)
 
-1. **CSP `'unsafe-inline'`**: Required currently for Next.js App Router hydration scripts and inline styles; migrating to per-request nonces via Next.js middleware (`proxy.ts`) is recommended for stricter XSS defense-in-depth.
-2. **In-Memory vs PostgreSQL Rate Limiting**: Default `checkRateLimit` is in-memory per Node process; multi-instance production deployments should use `checkPersistentRateLimit` (`rate_limits` table) or Redis.
-3. **TLS Termination**: Deploy behind a TLS-terminating reverse proxy with `TRUST_PROXY="true"` and `COOKIE_SECURE="true"`.
-4. **Live Email Delivery**: Currently in `EMAIL_MODE="preview"`; live delivery requires a verified domain and `RESEND_API_KEY`.
+- **Automated GitHub Actions ([`.github/workflows/security.yml`](../../.github/workflows/security.yml))**:
+  - **Gitleaks** (`v8.30.1` pinned by `sha256` digest): full Git history scan (`0` secrets).
+  - **Semgrep** (`1.187.0` pinned by `sha256` digest): `p/owasp-top-ten` + `p/typescript` (`0` blocking findings).
+  - **Trivy** (`0.75.0` pinned by `sha256` digest): lockfile & misconfiguration scan (`HIGH,CRITICAL`, `0` findings).
+  - **CodeQL (`Analyze (javascript-typescript)`)**: fixed HIGH alert #1 (`js/biased-cryptographic-random` in `src/lib/reservations/tokens.ts`) by replacing modulo byte indexing with `crypto.randomInt(0, REF_ALPHABET.length)`.
+  - **OWASP ZAP Baseline** (`zaproxy:stable` pinned by `sha256` digest): runs against a disposable local Next.js + PostgreSQL instance in CI (`FAIL-NEW: 0`). Fixed ZAP-identified `X-Powered-By` header disclosure (`poweredByHeader: false` in `next.config.ts`) and added `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy: credentialless`, and `Cross-Origin-Resource-Policy` headers.
+  - **Dependabot ([`.github/dependabot.yml`](../../.github/dependabot.yml))**: weekly `npm` and `github-actions` updates with 7-day `cooldown` windows; CI actions pinned to 40-char commit SHAs.
+- **Runtime Hardening & Regression Suite (`src/lib/security/security.test.ts` — 13 tests, 55/55 total suite)**:
+  - **Streaming Body Limits**: `readJsonBodyWithLimit()` reads `req.body` as a `ReadableStream` and aborts immediately on exceeding `maxBytes`, even when `Content-Length` is omitted. Enforced across all public and admin JSON mutation routes.
+  - **Distributed Rate Limiting & Cleanup**: All login, reservation lookup, and cancellation routes (`POST /api/admin/auth/login`, `POST /api/reservations`, `POST /api/reservations/lookup`, `POST /api/reservations/cancel`, `POST /api/reservations/manage/cancel`) use PostgreSQL-backed `checkPersistentRateLimit()`, with periodic pruning of expired in-memory and PostgreSQL `rate_limits` buckets.
+  - **Vercel Client IP & CSRF**: `getClientIp()` trusts Vercel-injected `x-real-ip` / `x-vercel-forwarded-for` when `VERCEL=1` (and `TRUST_PROXY=true` elsewhere). `verifyCsrfOrigin()` additionally rejects `sec-fetch-site: cross-site` on mutating requests alongside `Origin`/`Referer` host checks and `HttpOnly; SameSite=Lax; Secure` cookies.
+- **Branch Protection (`main`)**: Requires PRs and passing `Gitleaks history scan`, `Semgrep source scan`, `npm dependency audit`, `Trivy dependency and configuration scan`, `Lint, typecheck, tests and build`, and `CodeQL` status checks.
+
+---
+
+## 5. Remaining Risks & Architectural Trade-offs
+
+1. **CSP `'unsafe-inline'` (`next.config.ts`)**: Evaluated nonce-based CSP; currently retained `'unsafe-inline'` (with `'wasm-unsafe-eval'` in prod and `'unsafe-eval'` dev-only) because React Three Fiber / Three.js `DRACOLoader` Blob workers, Next.js static page hydration, and React inline `style={{ ... }}` attributes break or force all static routes dynamic under strict nonce-only CSP.
+2. **ZAP Passive Informational Warnings**: `Modern Web Application [10109]`, `Non-Storable Content [10049]` (intentional `no-store` on `/admin` and `/api`), `Content-Type Header Missing [10019]` on empty-body `308` redirects, `Big Redirect Detected [10044]` on `/admin` -> `/admin/login` RSC redirect, and `CSP: script-src unsafe-inline [10055]` are surfaced in CI logs (`-I` prevents informational warnings from failing builds while keeping `FAIL` blocking).
+3. **In-Memory Read/Cron Limiters**: `GET /api/availability` (`90/min`) and cron-secret-authenticated `POST /api/internal/notifications/process` (`30/min`) remain on fast in-memory `checkRateLimit()`.
+4. **Third-Party Static Decoder**: `public/draco/draco_decoder.js` is a minified third-party Google WASM loader.

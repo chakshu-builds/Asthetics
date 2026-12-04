@@ -6,10 +6,9 @@ const REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  * Generates a unique, human-readable booking reference (e.g. "AST-7K4M9P").
  */
 export function generateBookingReference(): string {
-  const bytes = crypto.randomBytes(6);
   let code = "";
   for (let i = 0; i < 6; i++) {
-    code += REF_ALPHABET[bytes[i] % REF_ALPHABET.length];
+    code += REF_ALPHABET[crypto.randomInt(0, REF_ALPHABET.length)];
   }
   return `AST-${code}`;
 }

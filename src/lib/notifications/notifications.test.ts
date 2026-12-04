@@ -107,6 +107,9 @@ describe("Phase 4: Transactional Emails & Notification Outbox", () => {
 
   beforeEach(async () => {
     resetRateLimitsForTests();
+    await db.rateLimitBucket.deleteMany({
+      where: { key: { startsWith: "admin_login:" } },
+    });
     clearPreviewEmails();
     setEmailProviderForTests(null);
     process.env.EMAIL_MODE = "preview";

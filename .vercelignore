@@ -5,4 +5,5 @@ docs/
 public/the_asthetics_original.glb
 public/the_asthetics_pre_extreme.glb
 tests/artifacts/
+.github/
 *.log
