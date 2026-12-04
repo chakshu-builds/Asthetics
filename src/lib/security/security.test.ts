@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { ADMIN_SESSION_COOKIE } from "@/lib/auth/session";
 import { validateProductionEnv } from "@/lib/config/env";
+import { generateBookingReference } from "@/lib/reservations/tokens";
 import {
   checkPersistentRateLimit,
   getClientIp,
@@ -13,6 +14,7 @@ import { POST as loginRoute } from "@/app/api/admin/auth/login/route";
 import { POST as logoutRoute } from "@/app/api/admin/auth/logout/route";
 import { GET as meRoute } from "@/app/api/admin/auth/me/route";
 import { POST as publicReservationPost } from "@/app/api/reservations/route";
+import { POST as manageCancelPost } from "@/app/api/reservations/manage/cancel/route";
 import { POST as adminReservationPost } from "@/app/api/admin/reservations/route";
 
 const TEST_DOMAIN = "@test-sec.asthetics.local";
@@ -252,5 +254,32 @@ describe("Phase 5: Security & Reliability Regression Suite", () => {
     });
     expect(good.valid).toBe(true);
     expect(good.errors).toHaveLength(0);
+  });
+
+  it("generates unbiased booking references using valid alphabet characters", () => {
+    for (let i = 0; i < 100; i++) {
+      const ref = generateBookingReference();
+      expect(ref).toMatch(/^AST-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+    }
+  });
+
+  it("rejects oversized JSON payloads on /api/reservations/manage/cancel with 413", async () => {
+    const hugeBody = JSON.stringify({
+      bookingReference: "AST-7K4M9P",
+      manageToken: "x".repeat(10_000),
+    });
+
+    const res = await manageCancelPost(
+      new NextRequest("http://localhost:3000/api/reservations/manage/cancel", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "203.0.113.88",
+        },
+        body: hugeBody,
+      })
+    );
+    expect(res.status).toBe(413);
+    expect((await res.json()).code).toBe("PAYLOAD_TOO_LARGE");
   });
 });

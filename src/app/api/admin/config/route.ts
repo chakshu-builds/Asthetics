@@ -9,6 +9,7 @@ import {
 } from "@/lib/config/restaurant";
 import { AdminConfigUpdateSchema } from "@/lib/schemas/admin";
 import { buildError } from "@/lib/schemas/dining";
+import { readJsonBodyWithLimit, RequestBodyError } from "@/lib/security/http";
 
 export const dynamic = "force-dynamic";
 
@@ -39,8 +40,13 @@ export async function PATCH(req: NextRequest) {
 
     let body: unknown;
     try {
-      body = await req.json();
-    } catch {
+      body = await readJsonBodyWithLimit(req, 32_768);
+    } catch (err) {
+      if (err instanceof RequestBodyError) {
+        return NextResponse.json(buildError(err.message, err.code), {
+          status: err.statusCode,
+        });
+      }
       return NextResponse.json(
         buildError("Invalid JSON request body", "INVALID_JSON"),
         { status: 400 }

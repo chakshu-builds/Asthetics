@@ -9,6 +9,7 @@ import {
   retryOutboxNotification,
 } from "@/lib/notifications/outbox";
 import { buildError } from "@/lib/schemas/dining";
+import { readJsonBodyWithLimit, RequestBodyError } from "@/lib/security/http";
 import type { NotificationStatus, Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -105,8 +106,13 @@ export async function POST(req: NextRequest) {
     const actor = await requireAdminSession(req, ["ADMIN"]);
     let body: unknown;
     try {
-      body = await req.json();
-    } catch {
+      body = await readJsonBodyWithLimit(req, 8_192);
+    } catch (err) {
+      if (err instanceof RequestBodyError) {
+        return NextResponse.json(buildError(err.message, err.code), {
+          status: err.statusCode,
+        });
+      }
       return NextResponse.json(
         buildError("Invalid JSON request body", "INVALID_JSON"),
         { status: 400 }

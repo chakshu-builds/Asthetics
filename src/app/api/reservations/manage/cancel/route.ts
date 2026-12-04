@@ -7,6 +7,7 @@ import { dispatchOutboxAfterResponse } from "@/lib/notifications/outbox";
 import { BookingReferenceSchema } from "@/lib/schemas/reservation";
 import { buildError } from "@/lib/schemas/dining";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { readJsonBodyWithLimit, RequestBodyError } from "@/lib/security/http";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +33,13 @@ export async function POST(req: NextRequest) {
 
   let body: unknown;
   try {
-    body = await req.json();
-  } catch {
+    body = await readJsonBodyWithLimit(req, 8_192);
+  } catch (err) {
+    if (err instanceof RequestBodyError) {
+      return NextResponse.json(buildError(err.message, err.code), {
+        status: err.statusCode,
+      });
+    }
     return NextResponse.json(
       buildError("Invalid JSON request body", "INVALID_JSON"),
       { status: 400 }
