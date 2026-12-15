@@ -644,7 +644,7 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
         for (const child of built.group.children) {
           const isArrivalOrArch =
             !child.name ||
-            /^(Batch_(Arrival|Architecture|Context|Site|Beach)|Door_|Pool_|Site_Ocean)/i.test(child.name);
+            /^(Batch_|Inst_)?(Arrival|Architecture|Context|Site|Beach|Courtyard|Landscape|Door_|Pool_|Site_Ocean|V3_)/i.test(child.name);
           if (!isArrivalOrArch) {
             child.visible = false;
             deferredMeshes.push(child);

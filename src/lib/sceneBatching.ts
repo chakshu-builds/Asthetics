@@ -92,6 +92,23 @@ function tuneMaterialForCoastalPbr(material: THREE.Material, meshName: string): 
     material.envMapIntensity = 0.92;
   } else if (matName.includes('linennapkin')) {
     material.envMapIntensity = 0.65;
+  } else if (
+    matName.includes('_leaves') ||
+    matName.includes('shrub_') ||
+    matName.includes('fern_') ||
+    matName.includes('pachira') ||
+    matName.includes('anthurium') ||
+    matName.includes('calathea') ||
+    matName.includes('potted_plant') ||
+    matName.includes('coastalgrass') ||
+    matName.includes('foliage')
+  ) {
+    material.alphaTest = 0.42;
+    material.transparent = false;
+    material.depthWrite = true;
+    material.side = THREE.DoubleSide;
+    material.roughness = Math.max(material.roughness, 0.55);
+    material.envMapIntensity = 0.72;
   } else if (meshName.startsWith('Context_')) {
     material.envMapIntensity = 0.55;
   }
