@@ -3,10 +3,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Seat } from '@/types/asthetics';
 import { fromZUpTuple } from '@/lib/navigation';
 import { createCoastalWaterMaterial, createWaterNormalTexture } from '@/lib/water';
+import { BAR_STOOLS, WINE_BOTTLES } from '@/lib/barExperience';
 
 export interface PickProxyUserData {
   seat?: Seat;
   tableId?: number;
+  barStoolId?: number;
+  bottleId?: number;
 }
 
 export interface DoorEntry {
@@ -26,6 +29,7 @@ export interface BatchedSceneResult {
   water: THREE.Mesh[];
   waterMaterials: THREE.ShaderMaterial[];
   emissiveMaterials: EmissiveMaterialEntry[];
+  foliage: THREE.Object3D[];
   waterNormalMap: THREE.DataTexture;
   occluders: THREE.Object3D[];
   pickables: THREE.Mesh[];
@@ -172,6 +176,7 @@ export function buildBatchedRestaurantScene(
   const water: THREE.Mesh[] = [];
   const waterMaterials: THREE.ShaderMaterial[] = [];
   const emissiveMaterials: EmissiveMaterialEntry[] = [];
+  const foliage: THREE.Object3D[] = [];
   const trackedEmissive = new Set<THREE.Material>();
   const occluders: THREE.Object3D[] = [];
   const pickables: THREE.Mesh[] = [];
@@ -267,6 +272,29 @@ export function buildBatchedRestaurantScene(
       waterMaterials.push(waterMat);
       group.add(waterMesh);
       materials.add(waterMat);
+      geometries.add(clonedGeo);
+      return;
+    }
+
+    if (name.startsWith('V3_CoastalGrass_')) {
+      const clonedGeo = obj.geometry.clone();
+      clonedGeo.applyMatrix4(obj.matrixWorld);
+      const box = new THREE.Box3().setFromBufferAttribute(
+        clonedGeo.getAttribute('position') as THREE.BufferAttribute,
+      );
+      const basePos = new THREE.Vector3(
+        (box.min.x + box.max.x) * 0.5,
+        box.min.y,
+        (box.min.z + box.max.z) * 0.5,
+      );
+      clonedGeo.translate(-basePos.x, -basePos.y, -basePos.z);
+      const grassMesh = new THREE.Mesh(clonedGeo, mat);
+      grassMesh.name = name;
+      grassMesh.position.copy(basePos);
+      grassMesh.receiveShadow = true;
+      foliage.push(grassMesh);
+      group.add(grassMesh);
+      materials.add(mat);
       geometries.add(clonedGeo);
       return;
     }
@@ -417,12 +445,35 @@ export function buildBatchedRestaurantScene(
     pickables.push(tableProxy);
   }
 
+  // Raycast proxies for interactive bar stools & curated wine bottles
+  const stoolGeo = new THREE.BoxGeometry(0.62, 1.0, 0.62);
+  const bottleGeo = new THREE.BoxGeometry(0.26, 0.42, 0.26);
+  geometries.add(stoolGeo);
+  geometries.add(bottleGeo);
+
+  for (const stool of BAR_STOOLS) {
+    const stoolProxy = new THREE.Mesh(stoolGeo, proxyMat);
+    stoolProxy.position.set(stool.seatPos[0], 0.52, stool.seatPos[2]);
+    stoolProxy.userData = { barStoolId: stool.id } satisfies PickProxyUserData;
+    group.add(stoolProxy);
+    pickables.push(stoolProxy);
+  }
+
+  for (const bottle of WINE_BOTTLES) {
+    const bottleProxy = new THREE.Mesh(bottleGeo, proxyMat);
+    bottleProxy.position.set(...bottle.position);
+    bottleProxy.userData = { bottleId: bottle.id } satisfies PickProxyUserData;
+    group.add(bottleProxy);
+    pickables.push(bottleProxy);
+  }
+
   return {
     group,
     doors,
     water,
     waterMaterials,
     emissiveMaterials,
+    foliage,
     waterNormalMap,
     occluders,
     pickables,
@@ -478,6 +529,12 @@ export function animateBatchedScene(
       (wmat.uniforms.uSunColor.value as THREE.Color).copy(atmosphere.sunColor);
       wmat.uniforms.uSunStrength.value = atmosphere.sunStrength;
     }
+  }
+
+  for (let i = 0; i < result.foliage.length; i++) {
+    const f = result.foliage[i];
+    f.rotation.z = Math.sin(elapsed * 1.25 + i * 1.7) * 0.022;
+    f.rotation.x = Math.cos(elapsed * 0.95 + i * 1.1) * 0.015;
   }
 
   if (atmosphere) {

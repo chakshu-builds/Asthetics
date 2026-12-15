@@ -25,6 +25,7 @@ import {
   type PickProxyUserData,
 } from '@/lib/sceneBatching';
 import { useExperienceStore } from '@/store/useExperienceStore';
+import { BAR_STOOLS, WINE_BOTTLES, type BarStoolSpec, type WineBottleSpec } from '@/lib/barExperience';
 import { isEscapeKey, mapKeyCode } from '@/lib/keyboard';
 import type { DiningZone, Seat, SeatCoordinatesPayload } from '@/types/asthetics';
 import { SkyDome } from './SkyDome';
@@ -291,6 +292,7 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
     sim.restore = null;
     sim.selectedSeat = null;
     store.setSeatedState(false, null);
+    store.setBarState(null, null);
 
     const lookForward = restorePos.clone().add(new THREE.Vector3(0, 0, -1));
     const ok = await glideTo(restorePos, lookForward, 650);
@@ -312,6 +314,7 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
       if (sim.restore && !(await leaveSeat())) return;
 
       store.setSeatedState(false, null);
+      store.setBarState(null, null);
       store.setMapOpen(false);
       store.setHelpOpen(false);
       store.setHeroVisible(false);
@@ -326,12 +329,78 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
         store.setHeroVisible(true);
         store.setMode('arrival');
       } else {
+        if (zoneName === 'bar') {
+          const cam = getThree().camera;
+          await glideTo(cam.position.clone(), new THREE.Vector3(-7.5, 1.75, 5.8), 650);
+        }
         store.setMode('exploring');
-        store.setInstruction('Drag to look · Click floor or table');
+        store.setInstruction(
+          zoneName === 'bar'
+            ? 'Drag to look · Click a bar stool or wine bottle'
+            : 'Drag to look · Click floor or table',
+        );
       }
       store.setActiveZone(zoneName);
     },
-    [cancelMovement, glideTo, leaveSeat, walkTo],
+    [cancelMovement, getThree, glideTo, leaveSeat, walkTo],
+  );
+
+  const sitAtBar = useCallback(
+    async (stool: BarStoolSpec): Promise<void> => {
+      const { camera } = getThree();
+      const sim = simRef.current;
+      if (!sim.ready || !sim.nav) return;
+
+      cancelMovement();
+      const store = useExperienceStore.getState();
+      store.setMapOpen(false);
+      store.setHelpOpen(false);
+      store.setHeroVisible(false);
+      if (sim.restore && !(await leaveSeat())) return;
+
+      store.setInstruction(`Walking to ${stool.label}…`);
+      if (!(await walkTo(stool.approachXZ))) return;
+
+      sim.restore = new THREE.Vector3(camera.position.x, EYE_HEIGHT, camera.position.z);
+      const seatPos = new THREE.Vector3(...stool.seatPos);
+      const seatLook = new THREE.Vector3(...stool.lookAt);
+      if (!(await glideTo(seatPos, seatLook, 750))) return;
+
+      store.setBarState(stool, null);
+      store.setMode('seated');
+      store.setInstruction(`${stool.label} · Click any bottle to inspect`);
+      updateZoneFromCamera();
+    },
+    [cancelMovement, getThree, glideTo, leaveSeat, updateZoneFromCamera, walkTo],
+  );
+
+  const inspectBottle = useCallback(
+    async (bottle: WineBottleSpec): Promise<void> => {
+      const { camera } = getThree();
+      const sim = simRef.current;
+      if (!sim.ready || !sim.nav) return;
+
+      cancelMovement();
+      const store = useExperienceStore.getState();
+      store.setMapOpen(false);
+      store.setHelpOpen(false);
+      store.setHeroVisible(false);
+
+      if (!sim.restore) {
+        if (!(await walkTo([bottle.position[0], 3.25]))) return;
+        sim.restore = new THREE.Vector3(camera.position.x, EYE_HEIGHT, camera.position.z);
+      }
+
+      const inspectPos = new THREE.Vector3(...bottle.inspectPos);
+      const lookPos = new THREE.Vector3(...bottle.lookAt);
+      if (!(await glideTo(inspectPos, lookPos, 700))) return;
+
+      store.setBarState(null, bottle);
+      store.setMode('seated');
+      store.setInstruction(`${bottle.name} · Drag to look`);
+      updateZoneFromCamera();
+    },
+    [cancelMovement, getThree, glideTo, updateZoneFromCamera, walkTo],
   );
 
   const chooseSeat = useCallback(
@@ -465,6 +534,8 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
       startTour,
       stopTour,
       chooseSeat,
+      sitAtBar,
+      inspectBottle,
       standUp,
       cancelMovement,
       setMoveKey,
@@ -472,7 +543,7 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
     return () => {
       useExperienceStore.getState().setController(null);
     };
-  }, [cancelMovement, chooseSeat, goToZone, setMoveKey, standUp, startTour, stopTour]);
+  }, [cancelMovement, chooseSeat, goToZone, inspectBottle, setMoveKey, sitAtBar, standUp, startTour, stopTour]);
 
   // Wire directional light target cleanly
   useEffect(() => {
@@ -653,7 +724,7 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
     const { gl, camera } = getThree();
     const canvas = gl.domElement;
 
-    const pickSeatAtClient = (clientX: number, clientY: number): Seat | null => {
+    const pickTargetAtClient = (clientX: number, clientY: number): PickProxyUserData | null => {
       const sim = simRef.current;
       const scratch = scratchRef.current;
       if (!sim.batched || !scratch) return null;
@@ -673,7 +744,12 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
       const block = scratch.raycaster.intersectObjects(sim.batched.occluders, false)[0];
       if (block && block.distance + 0.24 < hit.distance) return null;
 
-      const data = hit.object.userData as PickProxyUserData;
+      return hit.object.userData as PickProxyUserData;
+    };
+
+    const pickSeatAtClient = (clientX: number, clientY: number): Seat | null => {
+      const data = pickTargetAtClient(clientX, clientY);
+      if (!data) return null;
       if (data.seat) return data.seat;
       if (data.tableId !== undefined) {
         return useExperienceStore.getState().tables.get(data.tableId)?.[0] ?? null;
@@ -725,13 +801,15 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
       }
 
       if (e.pointerType === 'mouse' && !sim.transition) {
+        const hitTarget = pickTargetAtClient(e.clientX, e.clientY);
         const hitSeat = pickSeatAtClient(e.clientX, e.clientY);
         const hoverId = hitSeat ? hitSeat.tableId : null;
         if (hoverId !== sim.lastHoverId) {
           sim.lastHoverId = hoverId;
           useExperienceStore.getState().setHoveredTableId(hoverId);
         }
-        canvas.style.cursor = hoverId ? 'pointer' : 'grab';
+        const isInteractive = Boolean(hoverId || hitTarget?.barStoolId || hitTarget?.bottleId);
+        canvas.style.cursor = isInteractive ? 'pointer' : 'grab';
       }
     };
 
@@ -744,9 +822,16 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
       const sim = simRef.current;
       const scratch = scratchRef.current;
       if (sim.pointer && !sim.drag && scratch) {
+        const hitTarget = pickTargetAtClient(e.clientX, e.clientY);
         const hitSeat = pickSeatAtClient(e.clientX, e.clientY);
         if (hitSeat) {
           void chooseSeat(hitSeat);
+        } else if (hitTarget?.bottleId) {
+          const bottle = WINE_BOTTLES.find((b) => b.id === hitTarget.bottleId);
+          if (bottle) void inspectBottle(bottle);
+        } else if (hitTarget?.barStoolId) {
+          const stool = BAR_STOOLS.find((s) => s.id === hitTarget.barStoolId);
+          if (stool) void sitAtBar(stool);
         } else if (!sim.restore && sim.nav) {
           const rect = canvas.getBoundingClientRect();
           scratch.pointerNdc.set(
@@ -847,7 +932,7 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
       window.removeEventListener('blur', resetMovementKeys);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [cancelMovement, chooseSeat, getThree, leaveSeat, walkTo]);
+  }, [cancelMovement, chooseSeat, getThree, inspectBottle, leaveSeat, sitAtBar, walkTo]);
 
   // Single R3F frame loop: transitions, walking, WASD movement, sliding doors, water drift, FPS
   useFrame((state, rawDelta) => {

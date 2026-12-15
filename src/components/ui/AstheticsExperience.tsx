@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useExperienceStore } from '@/store/useExperienceStore';
 import { ArrivalHero } from './ArrivalHero';
+import { BarExperienceDrawer } from './BarExperienceDrawer';
 import { ExplorationControls } from './ExplorationControls';
 import { FloatingNavigation } from './FloatingNavigation';
 import { FloorPlanDrawer } from './FloorPlanDrawer';
@@ -43,6 +44,7 @@ export function AstheticsExperience() {
       <ArrivalHero />
       <FloorPlanDrawer />
       <ReservationDrawer />
+      <BarExperienceDrawer />
       <HelpPanel />
       <Toast />
       {lowPerformanceFallback && !heroVisible && (

@@ -105,12 +105,12 @@ export function makeNavigation(seats: Seat[]): NavigationEngine {
     } else if (z > -6.45) {
       if (Math.abs(x) > 12.6) return false;
     } else if (z > -7.45) {
-      if (Math.abs(x) > 0.69) return false;
+      if (Math.abs(x) > 0.78) return false;
     } else if (z > -11.3) {
       if (Math.abs(x) > 12.6) return false;
     } else if (z > -13.8) {
-      if (Math.abs(x) > 0.48) return false;
-    } else if (z < -22.1 || Math.abs(x) > 13.8) {
+      if (Math.abs(x) > 0.56) return false;
+    } else if (z < -21.8 || Math.abs(x) > 13.4) {
       return false;
     }
 

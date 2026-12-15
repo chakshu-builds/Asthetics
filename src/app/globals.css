@@ -1977,3 +1977,51 @@ button:disabled {
   font-size: 0.86rem;
   color: var(--ivory);
 }
+
+
+/* ── V3 Interactive Bar Seating & Cellar Bottle Inspection ── */
+.bar-quick-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.bar-tasting-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bar-tasting-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--champagne);
+  letter-spacing: 0.04em;
+}
+
+.bar-tasting-region {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--mist);
+}
+
+.bar-pairing-box {
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: rgba(242, 239, 231, 0.03);
+}
+
+.bar-pairing-box p {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--ivory);
+}

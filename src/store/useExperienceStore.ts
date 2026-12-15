@@ -10,12 +10,15 @@ import type {
   ReservationPreviewState,
   Seat,
 } from '@/types/asthetics';
+import type { BarStoolSpec, WineBottleSpec } from '@/lib/barExperience';
 
 export interface SceneControllerActions {
   goToZone: (zone: DiningZone) => Promise<void>;
   startTour: () => Promise<void>;
   stopTour: () => void;
   chooseSeat: (seat: Seat) => Promise<void>;
+  sitAtBar: (stool: BarStoolSpec) => Promise<void>;
+  inspectBottle: (bottle: WineBottleSpec) => Promise<void>;
   standUp: () => Promise<void>;
   cancelMovement: () => void;
   setMoveKey: (key: 'w' | 'a' | 's' | 'd', active: boolean) => void;
@@ -45,6 +48,8 @@ interface ExperienceStoreState {
   hoveredTableId: number | null;
   selectedSeat: Seat | null;
   selectedTableId: number | null;
+  selectedBarStool: BarStoolSpec | null;
+  selectedBottle: WineBottleSpec | null;
 
   // Scene data
   seats: Seat[];
@@ -83,6 +88,7 @@ interface ExperienceStoreState {
   setHeroVisible: (visible: boolean) => void;
   setTouring: (touring: boolean) => void;
   setSeatedState: (seated: boolean, seat: Seat | null) => void;
+  setBarState: (stool: BarStoolSpec | null, bottle: WineBottleSpec | null) => void;
   setHoveredTableId: (tableId: number | null) => void;
   setLighting: (lighting: LightingMode) => void;
   toggleQuality: () => void;
@@ -153,6 +159,8 @@ export const useExperienceStore = create<ExperienceStoreState>((set, get) => ({
   hoveredTableId: null,
   selectedSeat: null,
   selectedTableId: null,
+  selectedBarStool: null,
+  selectedBottle: null,
 
   seats: [],
   tables: new Map(),
@@ -226,6 +234,8 @@ export const useExperienceStore = create<ExperienceStoreState>((set, get) => ({
       seated,
       selectedSeat: seat,
       selectedTableId: seat ? seat.tableId : null,
+      selectedBarStool: seat ? null : state.selectedBarStool,
+      selectedBottle: seat ? null : state.selectedBottle,
       bookingError: null,
       reservation: seat
         ? {
@@ -239,6 +249,15 @@ export const useExperienceStore = create<ExperienceStoreState>((set, get) => ({
             submittedSummary: null,
           },
     })),
+
+  setBarState: (selectedBarStool, selectedBottle) =>
+    set({
+      selectedBarStool,
+      selectedBottle,
+      ...(selectedBarStool || selectedBottle
+        ? { seated: false, selectedSeat: null, selectedTableId: null }
+        : {}),
+    }),
 
   setHoveredTableId: (hoveredTableId) => set({ hoveredTableId }),
   setLighting: (lighting) => set({ lighting }),
