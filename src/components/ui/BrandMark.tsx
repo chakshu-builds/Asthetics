@@ -1,80 +1,97 @@
 'use client';
 
 interface BrandMarkProps {
-  variant?: 'hero' | 'mini';
+  variant?: 'hero' | 'mini' | 'lockup';
+  theme?: 'dark' | 'light';
   onClick?: () => void;
 }
 
 /**
  * Architectural coastal pavilion monogram:
- * Stepped portal arch framing an abstract "A" apex and coastal horizon line.
+ * Stepped portal arch framing an architectural 'A' apex over a coastal horizon & water reflection.
  */
-function PavilionMonogram() {
+export function PavilionMonogram({ theme = 'dark' }: { theme?: 'dark' | 'light' }) {
+  const accent = theme === 'light' ? '#8F7A5B' : 'var(--champagne)';
+  const secondary = theme === 'light' ? '#243B30' : 'var(--mist)';
+  const primary = theme === 'light' ? '#101512' : 'currentColor';
+
   return (
     <svg
       className="brand-emblem"
-      viewBox="0 0 44 44"
+      viewBox="0 0 48 48"
       fill="none"
       aria-hidden="true"
     >
-      {/* Architectural portal arch */}
       <path
-        d="M7 35V19C7 10.716 13.716 4 22 4C30.284 4 37 10.716 37 19V35"
-        stroke="currentColor"
-        strokeWidth="1.2"
-      />
-      {/* Inner recessed colonnade line */}
-      <path
-        d="M11.5 35V19.5C11.5 13.425 16.201 8.5 22 8.5C27.799 8.5 32.5 13.425 32.5 19.5V35"
-        stroke="currentColor"
-        strokeWidth="0.85"
-        opacity="0.45"
-      />
-      {/* Architectural 'A' pavilion apex */}
-      <path
-        d="M15.5 31L22 14.5L28.5 31"
-        stroke="var(--champagne)"
+        d="M9 37V20C9 12.82 14.82 7 22 7H26C33.18 7 39 12.82 39 20V37"
+        stroke={primary}
         strokeWidth="1.35"
+        strokeLinecap="square"
+      />
+      <path
+        d="M13.5 37V20.5C13.5 15.806 17.306 12 22 12H26C30.694 12 34.5 15.806 34.5 20.5V37"
+        stroke={secondary}
+        strokeWidth="0.9"
+        opacity="0.55"
+      />
+      <path
+        d="M17.5 33L24 16.5L30.5 33"
+        stroke={accent}
+        strokeWidth="1.5"
         strokeLinecap="square"
         strokeLinejoin="miter"
       />
-      {/* Champagne crossbar & coastal horizon */}
       <line
-        x1="17.8"
-        y1="24.5"
-        x2="26.2"
-        y2="24.5"
-        stroke="var(--champagne)"
-        strokeWidth="1.1"
+        x1="19.8"
+        y1="27"
+        x2="28.2"
+        y2="27"
+        stroke={accent}
+        strokeWidth="1.2"
       />
       <line
-        x1="4"
-        y1="35"
-        x2="40"
-        y2="35"
-        stroke="currentColor"
+        x1="5.5"
+        y1="37"
+        x2="42.5"
+        y2="37"
+        stroke={primary}
         strokeWidth="1.1"
-        opacity="0.7"
+        opacity="0.78"
       />
-      {/* Subtle coastal water reflection */}
       <line
-        x1="12"
-        y1="38.5"
-        x2="32"
-        y2="38.5"
-        stroke="var(--champagne)"
-        strokeWidth="0.9"
+        x1="14"
+        y1="40.5"
+        x2="34"
+        y2="40.5"
+        stroke={accent}
+        strokeWidth="0.95"
         opacity="0.55"
       />
     </svg>
   );
 }
 
-export function BrandMark({ variant = 'mini', onClick }: BrandMarkProps) {
+export function BrandMark({
+  variant = 'mini',
+  theme = 'dark',
+  onClick,
+}: BrandMarkProps) {
   if (variant === 'hero') {
     return (
       <div className="loader-mark" aria-hidden="true">
-        <PavilionMonogram />
+        <PavilionMonogram theme={theme} />
+      </div>
+    );
+  }
+
+  if (variant === 'lockup') {
+    return (
+      <div className={`brand brand-lockup brand-theme-${theme}`}>
+        <PavilionMonogram theme={theme} />
+        <span className="brand-wordmark">
+          <span className="brand-title">THE ASTHETICS</span>
+          <span className="brand-sub">COASTAL PAVILION</span>
+        </span>
       </div>
     );
   }
@@ -86,7 +103,7 @@ export function BrandMark({ variant = 'mini', onClick }: BrandMarkProps) {
       onClick={onClick}
       aria-label="THE ASTHETICS — Return to entrance"
     >
-      <PavilionMonogram />
+      <PavilionMonogram theme={theme} />
       <span className="brand-wordmark">
         <span className="brand-title">THE ASTHETICS</span>
         <span className="brand-sub">COASTAL PAVILION</span>

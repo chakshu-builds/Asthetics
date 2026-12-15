@@ -5,11 +5,11 @@
   --forest: #243B30;
   --ivory: #F2EFE7;
   --champagne: #B8A68A;
-  --mist: #9BA99F;
+  --mist: #839187;
   --hairline: rgba(242, 239, 231, 0.13);
   --hairline-strong: rgba(184, 166, 138, 0.48);
-  --display: 'Cambria', Georgia, serif;
-  --sans: 'Cambria', Georgia, serif;
+  --display: var(--font-display), 'Cormorant Garamond', Georgia, serif;
+  --sans: var(--font-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -1883,4 +1883,97 @@ button:disabled {
   color: #e8dfd1;
   font-size: 0.78rem;
   line-height: 1.4;
+}
+
+
+/* ── V2 Discreet Display Settings & Editorial Confirmation ── */
+.help-settings-divider {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-toggle-btn {
+  width: 100%;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: rgba(242, 239, 231, 0.03);
+}
+
+.settings-value {
+  color: var(--champagne);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.confirmation-editorial {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--hairline-strong);
+  background: linear-gradient(180deg, rgba(36, 59, 48, 0.22) 0%, rgba(16, 21, 18, 0.96) 100%);
+}
+
+.confirmation-brand-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.brand-lockup {
+  cursor: default;
+  pointer-events: none;
+}
+
+.confirmation-ref-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.confirmation-ref-code {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+  color: var(--champagne);
+}
+
+.confirmation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.confirmation-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.confirmation-grid dt {
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mist);
+}
+
+.confirmation-grid dd {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ivory);
 }

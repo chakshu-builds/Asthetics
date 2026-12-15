@@ -156,6 +156,10 @@ try {
   // Set custom date/time/party size & submit live reservation, then cancel to restore form
   await page.selectOption('#guests', '4');
   await page.fill('#time', '20:30');
+  const continueBtn = page.locator('#continue-details');
+  if (await continueBtn.isVisible()) {
+    await continueBtn.click();
+  }
   await page.fill('#firstName', 'E2E');
   await page.fill('#lastName', 'Verifier');
   await page.fill('#email', 'e2e@test-phase2.asthetics.local');
@@ -169,7 +173,7 @@ try {
   const cancelBtn = page.locator('#result button:has-text("Cancel reservation")');
   if ((await cancelBtn.count()) > 0) {
     await cancelBtn.click();
-    await page.waitForSelector('#result:has-text("RESERVATION CANCELLED")', { timeout: 10000 });
+    await page.waitForSelector('#result:has-text("Cancelled")', { timeout: 10000 });
   }
   await page.click('#result button:has-text("Book another")');
   await page.waitForSelector('#book', { timeout: 5000 });
@@ -208,19 +212,27 @@ try {
   await page.waitForTimeout(400);
   const fpsHighHall = await measureFps(page, 2000);
 
+  await page.click('#help');
+  await page.waitForSelector('#helpBox', { timeout: 5000 });
   await page.click('#quality');
   await page.waitForFunction(
-    () => document.getElementById('quality')?.textContent === 'Quality: low',
+    () => document.getElementById('quality')?.getAttribute('aria-pressed') === 'false',
     { timeout: 5000 },
   );
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.getElementById('helpBox'), { timeout: 5000 });
   await page.waitForTimeout(750);
   const fpsLowHall = await measureFps(page, 2000);
   await page.screenshot({ path: path.join(ARTIFACTS_DIR, 'desktop_hall_low.png') });
 
   // Restore High quality & test Help panel
-  await page.click('#quality');
   await page.click('#help');
   await page.waitForSelector('#helpBox', { timeout: 5000 });
+  await page.click('#quality');
+  await page.waitForFunction(
+    () => document.getElementById('quality')?.getAttribute('aria-pressed') === 'true',
+    { timeout: 5000 },
+  );
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.getElementById('helpBox'), { timeout: 5000 });
 

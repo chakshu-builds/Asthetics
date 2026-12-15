@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Seat } from '@/types/asthetics';
 import { fromZUpTuple } from '@/lib/navigation';
-import { createWaterNormalTexture } from '@/lib/water';
+import { createCoastalWaterMaterial, createWaterNormalTexture } from '@/lib/water';
 
 export interface PickProxyUserData {
   seat?: Seat;
@@ -14,10 +14,18 @@ export interface DoorEntry {
   side: 'left' | 'right';
 }
 
+export interface EmissiveMaterialEntry {
+  material: THREE.MeshStandardMaterial;
+  baseIntensity: number;
+  isCandle: boolean;
+}
+
 export interface BatchedSceneResult {
   group: THREE.Group;
   doors: DoorEntry[];
   water: THREE.Mesh[];
+  waterMaterials: THREE.ShaderMaterial[];
+  emissiveMaterials: EmissiveMaterialEntry[];
   waterNormalMap: THREE.DataTexture;
   occluders: THREE.Object3D[];
   pickables: THREE.Mesh[];
@@ -53,16 +61,21 @@ function tuneMaterialForCoastalPbr(material: THREE.Material, meshName: string): 
     matName.includes('modern_ceiling_lamp_01_glass') ||
     matName === 'amber' ||
     matName === 'lamp' ||
+    matName.includes('covewarmglow') ||
+    matName.includes('warmlampshade') ||
+    matName.includes('candleflame') ||
     matName.includes('architecturalfixture') ||
     matName.includes('illuminated signage')
   ) {
-    material.emissiveIntensity = Math.min(Math.max(material.emissiveIntensity || 1.2, 1.05), 1.55);
-  } else if (matName === 'gold' || matName === 'bronze' || matName === 'iron' || matName.includes('metal')) {
-    material.envMapIntensity = 1.15;
+    material.emissiveIntensity = Math.min(Math.max(material.emissiveIntensity || 1.2, 1.05), 1.65);
+  } else if (matName === 'gold' || matName === 'bronze' || matName === 'iron' || matName.includes('metal') || matName.includes('brass')) {
+    material.envMapIntensity = 1.1;
   } else if (
     matName === 'walnut' ||
     matName === 'teak' ||
     matName === 'plaza' ||
+    matName.includes('ceilingtimber') ||
+    matName.includes('stonewarevase') ||
     matName.includes('veneer') ||
     matName.includes('travertine') ||
     matName.includes('marble') ||
@@ -72,7 +85,9 @@ function tuneMaterialForCoastalPbr(material: THREE.Material, meshName: string): 
     matName.includes('concrete') ||
     matName.includes('basalt')
   ) {
-    material.envMapIntensity = 0.95;
+    material.envMapIntensity = 0.92;
+  } else if (matName.includes('linennapkin')) {
+    material.envMapIntensity = 0.65;
   } else if (meshName.startsWith('Context_')) {
     material.envMapIntensity = 0.55;
   }
@@ -155,6 +170,9 @@ export function buildBatchedRestaurantScene(
 
   const doors: DoorEntry[] = [];
   const water: THREE.Mesh[] = [];
+  const waterMaterials: THREE.ShaderMaterial[] = [];
+  const emissiveMaterials: EmissiveMaterialEntry[] = [];
+  const trackedEmissive = new Set<THREE.Material>();
   const occluders: THREE.Object3D[] = [];
   const pickables: THREE.Mesh[] = [];
   const materials = new Set<THREE.Material>();
@@ -240,24 +258,26 @@ export function buildBatchedRestaurantScene(
     if (name.startsWith('Pool_Water') || name.startsWith('Site_Ocean')) {
       const clonedGeo = obj.geometry.clone();
       clonedGeo.applyMatrix4(obj.matrixWorld);
-      const waterMat = mat.clone();
-      if (waterMat instanceof THREE.MeshStandardMaterial) {
-        const isPool = name.startsWith('Pool_Water');
-        waterMat.normalMap = waterNormalMap;
-        waterMat.normalScale.set(isPool ? 0.34 : 0.42, isPool ? 0.34 : 0.42);
-        waterMat.roughness = isPool ? 0.1 : 0.14;
-        waterMat.metalness = Math.max(waterMat.metalness, 0.08);
-        waterMat.envMapIntensity = isPool ? 1.25 : 1.15;
-        waterMat.needsUpdate = true;
-      }
+      const isPool = name.startsWith('Pool_Water');
+      const waterMat = createCoastalWaterMaterial(isPool);
       const waterMesh = new THREE.Mesh(clonedGeo, waterMat);
       waterMesh.name = name;
-      waterMesh.receiveShadow = true;
+      waterMesh.receiveShadow = false;
       water.push(waterMesh);
+      waterMaterials.push(waterMat);
       group.add(waterMesh);
       materials.add(waterMat);
       geometries.add(clonedGeo);
       return;
+    }
+
+    if (mat instanceof THREE.MeshStandardMaterial && mat.emissiveIntensity > 0.05 && !trackedEmissive.has(mat)) {
+      trackedEmissive.add(mat);
+      emissiveMaterials.push({
+        material: mat,
+        baseIntensity: mat.emissiveIntensity,
+        isCandle: mat.name.toLowerCase().includes('candleflame'),
+      });
     }
 
     const groupName = name.split('_')[0] || 'Scene';
@@ -401,6 +421,8 @@ export function buildBatchedRestaurantScene(
     group,
     doors,
     water,
+    waterMaterials,
+    emissiveMaterials,
     waterNormalMap,
     occluders,
     pickables,
@@ -427,13 +449,44 @@ export function disposeBatchedRestaurantScene(result: BatchedSceneResult): void 
   result.group.clear();
 }
 
+export interface WaterAtmosphereState {
+  zenith: THREE.Color;
+  horizon: THREE.Color;
+  sunDir: THREE.Vector3;
+  sunColor: THREE.Color;
+  sunStrength: number;
+  warmMultiplier: number;
+}
+
 export function animateBatchedScene(
   result: BatchedSceneResult,
   doorOpen: number,
   elapsed: number,
+  atmosphere?: WaterAtmosphereState,
 ): void {
   for (const door of result.doors) {
     door.mesh.position.x = doorOpen * (door.side === 'left' ? -1.25 : 1.25);
   }
   result.waterNormalMap.offset.set(elapsed * 0.024, elapsed * 0.013);
+
+  for (const wmat of result.waterMaterials) {
+    wmat.uniforms.uTime.value = elapsed;
+    if (atmosphere) {
+      (wmat.uniforms.uZenith.value as THREE.Color).copy(atmosphere.zenith);
+      (wmat.uniforms.uHorizon.value as THREE.Color).copy(atmosphere.horizon);
+      (wmat.uniforms.uSunDir.value as THREE.Vector3).copy(atmosphere.sunDir);
+      (wmat.uniforms.uSunColor.value as THREE.Color).copy(atmosphere.sunColor);
+      wmat.uniforms.uSunStrength.value = atmosphere.sunStrength;
+    }
+  }
+
+  if (atmosphere) {
+    const warmScale = THREE.MathUtils.clamp(atmosphere.warmMultiplier, 0.25, 1.5);
+    for (const entry of result.emissiveMaterials) {
+      const flicker = entry.isCandle
+        ? 0.92 + 0.08 * Math.sin(elapsed * 7.3) * Math.cos(elapsed * 4.1)
+        : 1.0;
+      entry.material.emissiveIntensity = entry.baseIntensity * warmScale * flicker;
+    }
+  }
 }

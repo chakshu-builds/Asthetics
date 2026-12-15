@@ -6,6 +6,7 @@ import { SEAT_ZONE_LABELS } from '@/lib/navigation';
 import { useFocusTrap } from '@/lib/useFocusTrap';
 import { useExperienceStore } from '@/store/useExperienceStore';
 import { ArrowIcon, CloseIcon, CompassIcon, UsersIcon } from './Icons';
+import { BrandMark } from './BrandMark';
 import { SeatSelector } from './SeatSelector';
 
 export function ReservationDrawer() {
@@ -32,6 +33,7 @@ export function ReservationDrawer() {
   const [specialRequests, setSpecialRequests] = useState('');
 
   const [manageMode, setManageMode] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [lookupRef, setLookupRef] = useState('');
   const [lookupToken, setLookupToken] = useState('');
 
@@ -148,31 +150,57 @@ export function ReservationDrawer() {
       </p>
 
       {activeBooking ? (
-        <div id="result" className="booking-card" role="status">
-          <div className="field-heading">
-            <span>
-              {activeBooking.status === 'CANCELLED'
-                ? 'RESERVATION CANCELLED'
-                : 'RESERVATION CONFIRMED'}
+        <div id="result" className="booking-card confirmation-editorial" role="status">
+          <div className="confirmation-brand-head">
+            <BrandMark variant="lockup" />
+            <span className={`status-pill is-${activeBooking.status === 'CANCELLED' ? 'reserved' : 'available'}`}>
+              {activeBooking.status === 'CANCELLED' ? 'Cancelled' : 'Confirmed'}
             </span>
-            <span>{activeBooking.bookingReference}</span>
           </div>
-          <p className="fineprint">
-            {activeBooking.tableNumber} ({activeBooking.zoneName}) · {activeBooking.guests}{' '}
-            {activeBooking.guests === 1 ? 'guest' : 'guests'} · {activeBooking.date} at{' '}
-            {activeBooking.time} ({activeBooking.durationMinutes} min)
-          </p>
-          {activeBooking.seatCodePreference && (
-            <p className="fineprint">
-              Preferred viewpoint: {activeBooking.seatCodePreference} (reserves full table)
-            </p>
-          )}
+
+          <div className="confirmation-ref-row">
+            <span className="eyebrow">RESERVATION REFERENCE</span>
+            <strong className="confirmation-ref-code">{activeBooking.bookingReference}</strong>
+          </div>
+
+          <dl className="confirmation-grid">
+            {firstName && lastName && (
+              <div>
+                <dt>Guest</dt>
+                <dd>{firstName} {lastName}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Table &amp; Zone</dt>
+              <dd>{activeBooking.tableNumber} · {activeBooking.zoneName}</dd>
+            </div>
+            <div>
+              <dt>Date</dt>
+              <dd>{activeBooking.date}</dd>
+            </div>
+            <div>
+              <dt>Time</dt>
+              <dd>{activeBooking.time} ({activeBooking.durationMinutes} min)</dd>
+            </div>
+            <div>
+              <dt>Party</dt>
+              <dd>{activeBooking.guests} {activeBooking.guests === 1 ? 'guest' : 'guests'}</dd>
+            </div>
+            {activeBooking.seatCodePreference && (
+              <div>
+                <dt>Viewpoint</dt>
+                <dd>{activeBooking.seatCodePreference}</dd>
+              </div>
+            )}
+          </dl>
+
           {activeBooking.cancellationToken && activeBooking.status !== 'CANCELLED' && (
             <div className="token-box">
-              <span className="fineprint">Cancellation token (save this to cancel later):</span>
+              <span className="fineprint">Manage / cancellation token:</span>
               <code>{activeBooking.cancellationToken}</code>
             </div>
           )}
+
           <div className="booking-actions">
             {activeBooking.status !== 'CANCELLED' && activeBooking.cancellationToken && (
               <button
@@ -195,6 +223,7 @@ export function ReservationDrawer() {
               onClick={() => {
                 clearBookingState();
                 setManageMode(false);
+                setDetailsOpen(false);
               }}
             >
               Book another
@@ -318,87 +347,104 @@ export function ReservationDrawer() {
             </p>
           )}
 
-          <div className="form-row">
-            <label htmlFor="firstName">
-              First name
-              <input
-                id="firstName"
-                type="text"
-                autoComplete="given-name"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                required
-              />
-            </label>
-            <label htmlFor="lastName">
-              Last name
-              <input
-                id="lastName"
-                type="text"
-                autoComplete="family-name"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                required
-              />
-            </label>
-          </div>
-
-          <div className="form-row">
-            <label htmlFor="email">
-              Email
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </label>
-            <label htmlFor="phone">
-              Phone (optional)
-              <input
-                id="phone"
-                type="tel"
-                autoComplete="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-            </label>
-          </div>
-
-          <label htmlFor="specialRequests">
-            Notes (optional)
-            <input
-              id="specialRequests"
-              type="text"
-              maxLength={400}
-              placeholder="Allergies or occasion"
-              value={specialRequests}
-              onChange={(e) => setSpecialRequests(e.target.value)}
-            />
-          </label>
-
-          {bookingError && (
-            <p role="alert" className="fineprint error-box">
-              {bookingError}
-            </p>
-          )}
-
-          <button
-            className="arch-primary full-width"
-            type="submit"
-            disabled={bookingLoading || (availability.status === 'ready' && !isAvailable)}
-          >
-            <span>
-              {bookingLoading
-                ? 'Confirming…'
-                : isAvailable || availability.status !== 'ready'
+          {!detailsOpen ? (
+            <button
+              id="continue-details"
+              className="arch-primary full-width"
+              type="button"
+              disabled={availability.status === 'ready' && !isAvailable}
+              onClick={() => setDetailsOpen(true)}
+            >
+              <span>
+                {isAvailable || availability.status !== 'ready'
                   ? `Reserve Table ${String(selectedSeat.tableId).padStart(2, '0')}`
                   : 'Table unavailable'}
-            </span>
-            <ArrowIcon />
-          </button>
+              </span>
+              <ArrowIcon />
+            </button>
+          ) : (
+            <>
+              <div className="form-row">
+                <label htmlFor="firstName">
+                  First name
+                  <input
+                    id="firstName"
+                    type="text"
+                    autoComplete="given-name"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    required
+                  />
+                </label>
+                <label htmlFor="lastName">
+                  Last name
+                  <input
+                    id="lastName"
+                    type="text"
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    required
+                  />
+                </label>
+              </div>
+
+              <div className="form-row">
+                <label htmlFor="email">
+                  Email
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </label>
+                <label htmlFor="phone">
+                  Phone (optional)
+                  <input
+                    id="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <label htmlFor="specialRequests">
+                Notes (optional)
+                <input
+                  id="specialRequests"
+                  type="text"
+                  maxLength={400}
+                  placeholder="Allergies or occasion"
+                  value={specialRequests}
+                  onChange={(e) => setSpecialRequests(e.target.value)}
+                />
+              </label>
+
+              {bookingError && (
+                <p role="alert" className="fineprint error-box">
+                  {bookingError}
+                </p>
+              )}
+
+              <button
+                className="arch-primary full-width"
+                type="submit"
+                disabled={bookingLoading || (availability.status === 'ready' && !isAvailable)}
+              >
+                <span>
+                  {bookingLoading
+                    ? 'Confirming…'
+                    : `Confirm Table ${String(selectedSeat.tableId).padStart(2, '0')}`}
+                </span>
+                <ArrowIcon />
+              </button>
+            </>
+          )}
 
           <p className="fineprint demo-note">
             Seat {selectedSeat.seatId} is saved as your viewpoint preference; booking reserves the

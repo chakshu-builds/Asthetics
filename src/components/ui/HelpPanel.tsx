@@ -11,6 +11,7 @@ import {
 import { useFocusTrap } from '@/lib/useFocusTrap';
 import { useExperienceStore } from '@/store/useExperienceStore';
 import { CloseIcon } from './Icons';
+import { QualityControl } from './QualityControl';
 
 const CONTROL_ITEMS = [
   {
@@ -96,6 +97,11 @@ export function HelpPanel() {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="help-settings-divider">
+        <span className="eyebrow">DISPLAY PREFERENCE</span>
+        <QualityControl />
       </div>
     </section>
   );

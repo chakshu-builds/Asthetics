@@ -3,7 +3,6 @@
 import { useExperienceStore } from '@/store/useExperienceStore';
 import { HelpIcon } from './Icons';
 import { LocationIndicator } from './LocationIndicator';
-import { QualityControl } from './QualityControl';
 import { TourControl } from './TourControl';
 
 export function ExplorationControls() {
@@ -17,7 +16,6 @@ export function ExplorationControls() {
 
       <div className="foot-actions">
         <TourControl />
-        <QualityControl />
         <button
           id="help"
           type="button"
@@ -27,7 +25,7 @@ export function ExplorationControls() {
           onClick={() => setHelpOpen(!helpOpen)}
         >
           <HelpIcon />
-          <span>Controls</span>
+          <span>Guide</span>
         </button>
       </div>
     </footer>

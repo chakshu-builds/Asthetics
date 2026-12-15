@@ -11,9 +11,9 @@ const ATMOSPHERE_OPTIONS: ReadonlyArray<{
   hint: string;
   Icon: typeof SunHorizon;
 }> = [
-  { value: 'sunset', label: 'Golden hour', hint: 'Warm coastal dusk', Icon: SunHorizon },
-  { value: 'day', label: 'Daylight', hint: 'Bright midday sun', Icon: Sun },
-  { value: 'night', label: 'After dark', hint: 'Lanterns & moonlight', Icon: MoonStars },
+  { value: 'sunset', label: 'Golden hour', hint: 'Low coastal sun', Icon: SunHorizon },
+  { value: 'day', label: 'Daylight', hint: 'Clear coastal light', Icon: Sun },
+  { value: 'night', label: 'Evening', hint: 'Candlelight & twilight', Icon: MoonStars },
 ];
 
 export function AtmosphereSelector() {

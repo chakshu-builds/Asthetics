@@ -69,6 +69,27 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
   const [adaptiveEffectsOff, setAdaptiveEffectsOff] = useState(false);
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const sunTargetRef = useRef<THREE.Object3D | null>(null);
+  const hemiLightRef = useRef<THREE.HemisphereLight | null>(null);
+  const facadeFillRef = useRef<THREE.DirectionalLight | null>(null);
+  const warmLightRefs = useRef<(THREE.PointLight | null)[]>([]);
+  const lightLerpRef = useRef({
+    zenith: new THREE.Color(LIGHTING_PRESETS.sunset.zenith),
+    horizon: new THREE.Color(LIGHTING_PRESETS.sunset.horizon),
+    sunColor: new THREE.Color(LIGHTING_PRESETS.sunset.sunColor),
+    sunDir: new THREE.Vector3(...LIGHTING_PRESETS.sunset.sunDir).normalize(),
+    sunStrength: LIGHTING_PRESETS.sunset.sunStrength,
+    sunLightIntensity: LIGHTING_PRESETS.sunset.sunLightIntensity,
+    hemiSky: new THREE.Color(LIGHTING_PRESETS.sunset.hemiSkyColor),
+    hemiGround: new THREE.Color(LIGHTING_PRESETS.sunset.hemiGroundColor),
+    hemiIntensity: LIGHTING_PRESETS.sunset.hemiIntensity,
+    facadeColor: new THREE.Color(LIGHTING_PRESETS.sunset.facadeFillColor),
+    facadeIntensity: LIGHTING_PRESETS.sunset.facadeFillIntensity,
+    exposure: LIGHTING_PRESETS.sunset.exposure,
+    envIntensity: LIGHTING_PRESETS.sunset.envIntensity,
+    warmMultiplier: LIGHTING_PRESETS.sunset.warmMultiplier,
+    targetColor: new THREE.Color(),
+    shadowDirtyAccum: 0,
+  });
 
   const simRef = useRef<{
     ready: boolean;
@@ -484,7 +505,7 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
                 const pct = Math.min(76, Math.max(4, Math.round((progress.loaded / progress.total) * 72) + 4));
                 store.setLoadingState(pct, 'Downloading coastal pavilion…');
               } else {
-                const expectedBytes = 5_178_480;
+                const expectedBytes = 7_352_620;
                 const pct = Math.min(76, Math.max(6, Math.round((progress.loaded / expectedBytes) * 70) + 6));
                 const mb = (progress.loaded / (1024 * 1024)).toFixed(1);
                 store.setLoadingState(pct, `Downloading pavilion · ${mb} MB`);
@@ -617,22 +638,15 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
     };
   }, [cancelMovement, getThree, isMobile]);
 
-  // Sync lighting exposure, shadows, and directional sun position
+  // Initialize tone mapping and shadow map configuration
   useEffect(() => {
     const { gl } = getThree();
-    const preset = LIGHTING_PRESETS[lighting];
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = preset.exposure;
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFSoftShadowMap;
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
-
-    if (sunLightRef.current) {
-      const dir = new THREE.Vector3(...preset.sunDir).normalize().multiplyScalar(48);
-      sunLightRef.current.position.copy(dir);
-    }
-  }, [lighting, quality, getThree, batchedGroup]);
+  }, [quality, getThree, batchedGroup]);
 
   // Pointer & keyboard input listeners (single registration, clean disposal)
   useEffect(() => {
@@ -696,11 +710,12 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
         }
         if (sim.drag) {
           if (sim.walking) cancelMovement();
+          const maxPitch = sim.restore ? 0.55 : 0.85;
           sim.targetYaw -= (e.clientX - sim.pointer.lx) * 0.0036;
           sim.targetPitch = THREE.MathUtils.clamp(
             sim.targetPitch - (e.clientY - sim.pointer.ly) * 0.0036,
-            -1.12,
-            1.12,
+            -maxPitch,
+            maxPitch,
           );
           canvas.style.cursor = 'grabbing';
         }
@@ -994,6 +1009,61 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
       }
     }
 
+    // Smooth cinematic lighting & atmosphere crossfade
+    const targetPreset = LIGHTING_PRESETS[useExperienceStore.getState().lighting];
+    const ll = lightLerpRef.current;
+    const lightAlpha = prefersReducedMotion() ? 1 : 1 - Math.exp(-dt * 3.6);
+
+    ll.zenith.lerp(ll.targetColor.set(targetPreset.zenith), lightAlpha);
+    ll.horizon.lerp(ll.targetColor.set(targetPreset.horizon), lightAlpha);
+    ll.sunColor.lerp(ll.targetColor.set(targetPreset.sunColor), lightAlpha);
+    ll.hemiSky.lerp(ll.targetColor.set(targetPreset.hemiSkyColor), lightAlpha);
+    ll.hemiGround.lerp(ll.targetColor.set(targetPreset.hemiGroundColor), lightAlpha);
+    ll.facadeColor.lerp(ll.targetColor.set(targetPreset.facadeFillColor), lightAlpha);
+
+    scratch.tempVec.set(...targetPreset.sunDir).normalize();
+    const sunMoved = ll.sunDir.distanceToSquared(scratch.tempVec) > 1e-4;
+    ll.sunDir.lerp(scratch.tempVec, lightAlpha).normalize();
+
+    ll.sunStrength = THREE.MathUtils.lerp(ll.sunStrength, targetPreset.sunStrength, lightAlpha);
+    ll.sunLightIntensity = THREE.MathUtils.lerp(ll.sunLightIntensity, targetPreset.sunLightIntensity, lightAlpha);
+    ll.hemiIntensity = THREE.MathUtils.lerp(ll.hemiIntensity, targetPreset.hemiIntensity, lightAlpha);
+    ll.facadeIntensity = THREE.MathUtils.lerp(ll.facadeIntensity, targetPreset.facadeFillIntensity, lightAlpha);
+    ll.exposure = THREE.MathUtils.lerp(ll.exposure, targetPreset.exposure, lightAlpha);
+    ll.envIntensity = THREE.MathUtils.lerp(ll.envIntensity, targetPreset.envIntensity, lightAlpha);
+    ll.warmMultiplier = THREE.MathUtils.lerp(ll.warmMultiplier, targetPreset.warmMultiplier, lightAlpha);
+
+    state.gl.toneMappingExposure = ll.exposure;
+    state.scene.environmentIntensity = ll.envIntensity;
+
+    if (hemiLightRef.current) {
+      hemiLightRef.current.color.copy(ll.hemiSky);
+      hemiLightRef.current.groundColor.copy(ll.hemiGround);
+      hemiLightRef.current.intensity = ll.hemiIntensity;
+    }
+    if (sunLightRef.current) {
+      sunLightRef.current.color.copy(ll.sunColor);
+      sunLightRef.current.intensity = ll.sunLightIntensity;
+      sunLightRef.current.position.copy(ll.sunDir).multiplyScalar(48);
+      if (sunMoved && quality === 'high') {
+        ll.shadowDirtyAccum += dt;
+        if (ll.shadowDirtyAccum > 0.08) {
+          state.gl.shadowMap.needsUpdate = true;
+          ll.shadowDirtyAccum = 0;
+        }
+      }
+    }
+    if (facadeFillRef.current) {
+      facadeFillRef.current.color.copy(ll.facadeColor);
+      facadeFillRef.current.intensity = ll.facadeIntensity;
+    }
+    for (let i = 0; i < WARM_PRACTICAL_LIGHTS.length; i++) {
+      const pl = warmLightRefs.current[i];
+      if (pl) {
+        pl.intensity = WARM_PRACTICAL_LIGHTS[i].power * ll.warmMultiplier;
+      }
+    }
+
     if (sim.batched) {
       const doorTarget = shouldDoorsOpen(cam.position.x, cam.position.z) ? 1 : 0;
       const nextDoor = THREE.MathUtils.lerp(sim.doorOpen, doorTarget, 1 - Math.exp(-dt * 7));
@@ -1005,7 +1075,14 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
         }
       }
 
-      animateBatchedScene(sim.batched, sim.doorOpen, sim.elapsed);
+      animateBatchedScene(sim.batched, sim.doorOpen, sim.elapsed, {
+        zenith: ll.zenith,
+        horizon: ll.horizon,
+        sunDir: ll.sunDir,
+        sunColor: ll.sunColor,
+        sunStrength: ll.sunStrength,
+        warmMultiplier: ll.warmMultiplier,
+      });
     }
   });
 
@@ -1019,6 +1096,7 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
       <SkyDome lighting={lighting} />
 
       <hemisphereLight
+        ref={hemiLightRef}
         color={preset.hemiSkyColor}
         groundColor={preset.hemiGroundColor}
         intensity={preset.hemiIntensity}
@@ -1049,6 +1127,7 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
       />
 
       <directionalLight
+        ref={facadeFillRef}
         color={preset.facadeFillColor}
         intensity={preset.facadeFillIntensity}
         position={[5, 9, 22]}
@@ -1060,6 +1139,9 @@ export function SceneContent({ isMobile = false }: { isMobile?: boolean }) {
         WARM_PRACTICAL_LIGHTS.map((light, index) => (
           <pointLight
             key={index}
+            ref={(el) => {
+              warmLightRefs.current[index] = el;
+            }}
             position={light.position}
             color={light.color}
             intensity={light.power * preset.warmMultiplier}

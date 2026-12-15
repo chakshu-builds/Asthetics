@@ -74,6 +74,10 @@ export function FloorPlanDrawer() {
   }
 
   const oceanPos = toSvgCoords(0, -24.1);
+  const sunsetLabelPos = toSvgCoords(0, -21.2);
+  const terraceLabelPos = toSvgCoords(0, -10.9);
+  const windowLabelPos = toSvgCoords(-8.2, -6.25);
+  const diningLabelPos = toSvgCoords(-7.6, 1.4);
   const entrancePos = toSvgCoords(0, 8.6);
   const barPos = toSvgCoords(-7.5, 5.65);
   const poolPos = toSvgCoords(0, -12.4);
@@ -174,16 +178,28 @@ export function FloorPlanDrawer() {
             <rect {...rectProps(-12.3, 4.7, 9.6, 1.3)} fill="#2e2a23" stroke="rgba(182,161,131,0.45)" strokeWidth={0.75} />
 
             {/* Zone labels */}
-            <text x={oceanPos[0]} y={oceanPos[1]} fill="#949E98" textAnchor="middle" fontSize={7.5} letterSpacing={2.2} pointerEvents="none">
+            <text x={oceanPos[0]} y={oceanPos[1]} fill="#839187" textAnchor="middle" fontSize={7.5} letterSpacing={2.2} pointerEvents="none">
               OCEAN
             </text>
-            <text x={entrancePos[0]} y={entrancePos[1]} fill="#949E98" textAnchor="middle" fontSize={7.5} letterSpacing={2.0} pointerEvents="none">
+            <text x={sunsetLabelPos[0]} y={sunsetLabelPos[1]} fill="#839187" textAnchor="middle" fontSize={6.2} letterSpacing={1.8} opacity={0.85} pointerEvents="none">
+              SUNSET DECK
+            </text>
+            <text x={terraceLabelPos[0]} y={terraceLabelPos[1]} fill="#839187" textAnchor="middle" fontSize={6.2} letterSpacing={1.8} opacity={0.85} pointerEvents="none">
+              OCEAN TERRACE
+            </text>
+            <text x={windowLabelPos[0]} y={windowLabelPos[1]} fill="#B8A68A" textAnchor="middle" fontSize={5.8} letterSpacing={1.6} opacity={0.85} pointerEvents="none">
+              WINDOW SEATING
+            </text>
+            <text x={diningLabelPos[0]} y={diningLabelPos[1]} fill="#839187" textAnchor="middle" fontSize={6.2} letterSpacing={1.8} opacity={0.85} pointerEvents="none">
+              MAIN DINING
+            </text>
+            <text x={entrancePos[0]} y={entrancePos[1]} fill="#839187" textAnchor="middle" fontSize={7.5} letterSpacing={2.0} pointerEvents="none">
               ENTRANCE
             </text>
-            <text x={barPos[0]} y={barPos[1]} fill="#B6A183" textAnchor="middle" fontSize={7} letterSpacing={1.8} pointerEvents="none">
-              BAR
+            <text x={barPos[0]} y={barPos[1]} fill="#B8A68A" textAnchor="middle" fontSize={6.8} letterSpacing={1.8} pointerEvents="none">
+              THE BAR
             </text>
-            <text x={poolPos[0]} y={poolPos[1]} fill="#949E98" textAnchor="middle" fontSize={6.5} letterSpacing={1.8} pointerEvents="none">
+            <text x={poolPos[0]} y={poolPos[1]} fill="#839187" textAnchor="middle" fontSize={6.5} letterSpacing={1.8} pointerEvents="none">
               POOL
             </text>
 

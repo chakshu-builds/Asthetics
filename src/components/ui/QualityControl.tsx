@@ -10,12 +10,13 @@ export function QualityControl() {
     <button
       id="quality"
       type="button"
-      className="util-action"
+      className="util-action settings-toggle-btn"
       onClick={toggleQuality}
       aria-pressed={quality === 'high'}
-      aria-label={`Quality: ${quality}. Activate to switch mode.`}
+      aria-label={`Rendering quality: ${quality}. Activate to switch mode.`}
     >
-      Quality: {quality}
+      <span>Atmosphere &amp; Shadows</span>
+      <span className="settings-value">{quality === 'high' ? 'High' : 'Standard'}</span>
     </button>
   );
 }
